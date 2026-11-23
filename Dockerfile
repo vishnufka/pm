@@ -16,6 +16,7 @@ COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY backend ./backend
+COPY docs/kanban-schema.json ./docs/kanban-schema.json
 COPY --from=frontend-build /app/frontend/out ./backend/static
 
 EXPOSE 8000

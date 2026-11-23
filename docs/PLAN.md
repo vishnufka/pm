@@ -119,45 +119,53 @@ Success criteria:
 
 ## Part 5: Database modeling
 
-- [ ] Propose a SQLite schema that supports future users and one board per user.
-- [ ] Save a proposed schema in JSON under `docs/`.
-- [ ] Document table relationships, identifiers, column/card ordering, timestamps, and constraints.
-- [ ] Document SQLite initialization behavior for a missing database.
-- [ ] Remove any unnecessary fields or tables that are not required by the MVP.
+- [x] Propose a SQLite schema that supports future users and one board per user.
+- [x] Save a proposed schema in JSON under `docs/`.
+- [x] Document table relationships, identifiers, column/card ordering, timestamps, and constraints.
+- [x] Document SQLite initialization behavior for a missing database.
+- [x] Keep the proposal limited to the required MVP entities and ordering data.
 
 Tests and documentation checks:
 
-- [ ] JSON schema parses successfully.
-- [ ] The schema contains a user-to-board relationship with one board per user.
-- [ ] Fixed Kanban column identities and card ordering are represented or explicitly constrained.
-- [ ] The document explains migration or initialization behavior for the MVP.
+- [x] JSON schema parses successfully.
+- [x] The schema contains a user-to-board relationship with one board per user.
+- [x] Fixed Kanban column identities and card ordering are represented or explicitly constrained.
+- [x] The document explains migration or initialization behavior for the MVP.
 
 Success criteria:
 
-- [ ] The database design is reviewed and approved by the user before backend persistence is implemented.
+- [x] The database design is reviewed and approved by the user before backend persistence is implemented.
 
 ## Part 6: Backend Kanban API
 
-- [ ] Implement SQLite database creation and startup initialization.
-- [ ] Implement the agreed schema and seed one board for the hardcoded user.
-- [ ] Add routes to read and update the user's board.
-- [ ] Support column renaming, card create/edit/delete, and card movement in the API.
-- [ ] Add clear request validation and JSON error responses.
-- [ ] Ensure only the signed-in MVP user can access the board.
+- [x] Implement SQLite database creation and startup initialization.
+- [x] Implement the agreed schema and seed one board for the hardcoded user.
+- [x] Add routes to read and update the user's board.
+- [x] Support column renaming, card create/edit/delete, and card movement in the API.
+- [x] Add clear request validation and JSON error responses.
+- [x] Ensure only the signed-in MVP user can access the board with HTTP Basic authentication.
 
 Tests:
 
-- [ ] Backend unit tests cover database creation and seeding.
-- [ ] API tests cover board read, column rename, card create/edit/delete, and card moves.
-- [ ] Tests cover invalid IDs, missing fields, and repeated/malformed updates.
-- [ ] Persistence tests close and reopen the database.
+- [x] Backend unit tests cover database creation and seeding.
+- [x] API tests cover board read, column rename, card create/edit/delete, and card moves.
+- [x] Tests cover invalid IDs, missing fields, and repeated/malformed updates.
+- [x] Persistence tests close and reopen the database.
+
+Verification result:
+
+- `backend/.venv/bin/python -m pytest backend/tests`: 8 passed.
+- Docker build and startup succeeded; Compose waited until the API healthcheck passed.
+- HTTP checks confirmed unauthenticated board access returns 401 and authenticated access returns the seeded five-column, eight-card board.
+- Persistence was verified across container recreation; the database is stored in the mounted `./data` directory.
+- Compose binds the service to `127.0.0.1:8000`.
 
 Success criteria:
 
-- [ ] The database is created automatically when absent.
-- [ ] API operations persist and survive backend restarts.
-- [ ] Invalid operations return predictable errors.
-- [ ] Backend tests pass without external services.
+- [x] The database is created automatically when absent.
+- [x] API operations persist and survive backend restarts.
+- [x] Invalid operations return predictable errors.
+- [x] Backend tests pass without external services.
 
 ## Part 7: Frontend and backend integration
 
