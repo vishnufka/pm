@@ -90,23 +90,32 @@ Success criteria:
 
 ## Part 4: Fake sign-in experience
 
-- [ ] Add a login view for the hardcoded credentials `user` and `password`.
-- [ ] Require authentication before rendering the Kanban board at `/`.
-- [ ] Reject incorrect or empty credentials with clear inline feedback.
-- [ ] Add a logout action that clears the in-memory or browser session.
-- [ ] Keep sign-in state isolated to the MVP session and avoid adding unnecessary authentication features.
+- [x] Add a login view for the hardcoded credentials `user` and `password`.
+- [x] Require authentication before rendering the Kanban board at `/`.
+- [x] Reject incorrect or empty credentials with clear inline feedback.
+- [x] Add a logout action that clears the in-memory or browser session.
+- [x] Keep sign-in state isolated to the MVP session and avoid adding unnecessary authentication features.
 
 Tests:
 
-- [ ] Unit tests cover valid login, invalid login, logout, and unauthenticated rendering.
-- [ ] Playwright tests cover login success, login failure, direct access behavior, and logout.
+- [x] Unit tests cover valid login, invalid login, logout, and unauthenticated rendering.
+- [x] Playwright tests cover login success, login failure, direct access behavior, and logout.
+
+Verification result:
+
+- Frontend unit tests: 9 passed.
+- Frontend lint: passed.
+- Static export build: passed.
+- Playwright browser tests: 6 passed using installed system Chrome.
+- Docker integration check confirmed `/` serves the sign-in view without rendering board columns, and `/api/hello` remains available.
+- Authentication is intentionally in-memory; refreshing the page requires signing in again.
 
 Success criteria:
 
-- [ ] Unauthenticated users see login and cannot see the board.
-- [ ] `user` / `password` grants access.
-- [ ] Logout returns the user to login.
-- [ ] Invalid credentials do not expose the board.
+- [x] Unauthenticated users see login and cannot see the board.
+- [x] `user` / `password` grants access.
+- [x] Logout returns the user to login.
+- [x] Invalid credentials do not expose the board.
 
 ## Part 5: Database modeling
 

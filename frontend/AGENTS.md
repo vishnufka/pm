@@ -2,7 +2,7 @@
 
 ## Overview
 
-This directory contains the Next.js 16 frontend. It is currently a client-side MVP demo with an in-memory Kanban board and is configured for static export. It does not yet call the backend API.
+This directory contains the Next.js 16 frontend. It is currently a client-side MVP demo with an in-memory sign-in state and Kanban board, configured for static export. It does not yet call the backend API.
 
 ## Technology
 
@@ -16,7 +16,8 @@ This directory contains the Next.js 16 frontend. It is currently a client-side M
 
 ## Existing structure
 
-- `src/app/page.tsx` renders `KanbanBoard`.
+- `src/app/page.tsx` renders `AuthGate`.
+- `src/components/AuthGate.tsx` requires the MVP username and password before showing the board.
 - `src/app/layout.tsx` defines the root layout, metadata, and local display/body fonts.
 - `src/app/globals.css` defines Tailwind imports and the project CSS color variables.
 - `src/components/KanbanBoard.tsx` owns in-memory board state and drag-end, rename, add, and delete handlers.
@@ -36,6 +37,8 @@ The board uses a normalized shape:
 - `initialData` provides five fixed columns and eight demo cards.
 - Column IDs are fixed demo identifiers; column titles are editable.
 - Board mutations currently happen only in React state.
+- Sign-in state also exists only in React state; reloading the page returns to the sign-in form.
+- This client-side MVP sign-in is a UI gate, not a security boundary.
 
 Drag movement uses `moveCard()` in `src/lib/kanban.ts`. The helper handles card reordering, cross-column movement, and drops onto an empty column area.
 
