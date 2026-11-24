@@ -199,23 +199,37 @@ Success criteria:
 
 ## Part 8: OpenRouter connectivity
 
-- [ ] Configure the backend to load `OPENROUTER_API_KEY` from the project root `.env`.
-- [ ] Add a small OpenRouter client wrapper.
-- [ ] Add a simple backend AI connectivity route or command that asks `2+2`.
-- [ ] Keep the AI key on the backend and out of frontend code.
-- [ ] Add a timeout and concise error handling for AI failures.
+- [x] Configure the backend to load `OPENROUTER_API_KEY` from the project root `.env`.
+- [x] Add a small OpenRouter client wrapper.
+- [x] Add the protected `POST /api/ai/connectivity` route that asks `2 + 2`.
+- [x] Keep the AI key on the backend and out of frontend code.
+- [x] Add a timeout and concise error handling for AI failures.
 
 Tests:
 
-- [ ] Unit tests mock OpenRouter and verify request construction, headers, and response handling.
-- [ ] The live connectivity test calls OpenRouter and returns the answer to `2+2`.
+- [x] Unit tests mock OpenRouter and verify request construction, headers, response handling, and safe errors.
+- [ ] A live connectivity test returns the answer to `2 + 2`. The user tested the endpoint; OpenRouter returned HTTP 402 (insufficient credits), so a successful live response was not verified. See [OPENROUTER.md](./OPENROUTER.md).
+
+Verification result:
+
+- `backend/.venv/bin/python -m pytest backend/tests`: 19 passed without external API calls.
+- Docker built and started with the new dependency; an unauthenticated connectivity request returned 401.
+- Confirmed `OPENROUTER_API_KEY` is configured in the root `.env` and is present in the container environment without displaying its value.
+- An initial user-run live request returned HTTP 400 (`No models provided`). The backend now explicitly uses OpenRouter's `openrouter/auto` router.
+- The user's subsequent live request reached OpenRouter but returned HTTP 402 (insufficient credits). The user does not want to purchase credits, so no successful live response will be pursued.
+- Upstream error details are surfaced in a shortened, redacted form so future failures can be diagnosed without exposing the key.
 
 Success criteria:
 
-- [ ] The backend can call OpenRouter using the project API key.
-- [ ] The live connectivity check succeeds.
-- [ ] Missing or invalid credentials produce a clear backend error without exposing the key.
-- [ ] No AI key is bundled or returned to the frontend.
+- [ ] The backend's live call to OpenRouter using the project API key returns an answer; blocked by insufficient credits and intentionally not pursued.
+- [x] Missing or invalid credentials produce a clear backend error without exposing the key.
+- [x] No AI key is bundled or returned to the frontend.
+
+## Project stopping decision
+
+- Part 8's implementation, mocked tests, and documentation are complete.
+- Live OpenRouter success is not verified because the configured account has insufficient credits. No credits will be purchased for this project.
+- Parts 9 and 10 are intentionally not implemented. The project ends after Part 8.
 
 ## Part 9: Structured board-aware AI backend
 
@@ -274,6 +288,6 @@ Success criteria:
 | 5 | Schema JSON validation and user approval |
 | 6 | Backend unit/API/persistence tests |
 | 7 | Frontend/backend integration and reload persistence tests |
-| 8 | Mocked and live OpenRouter connectivity tests |
-| 9 | Structured-output validation and board mutation tests |
-| 10 | Chat component, browser, responsive, and integration tests |
+| 8 | Mocked connectivity tests pass; live success blocked by HTTP 402 insufficient credits |
+| 9 | Not implemented; project stopped after Part 8 |
+| 10 | Not implemented; project stopped after Part 8 |

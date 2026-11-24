@@ -19,6 +19,12 @@ from backend.database import (
     shift_card_positions,
     write_card_positions,
 )
+from backend.openrouter import (
+    OpenRouterConfigurationError,
+    OpenRouterError,
+    OpenRouterTimeoutError,
+    chat_completion,
+)
 
 static_dir = Path(__file__).parent / "static"
 MVP_USERNAME = "user"
@@ -95,6 +101,10 @@ class ColumnResponse(BaseModel):
 class BoardResponse(BaseModel):
     columns: list[ColumnResponse]
     cards: dict[str, CardResponse]
+
+
+class ConnectivityResponse(BaseModel):
+    answer: str
 
 
 def get_connection(request: Request):
@@ -352,6 +362,30 @@ def create_app(database_path: Path = DEFAULT_DATABASE_PATH) -> FastAPI:
                 (board_id,),
             )
         return get_board_data(connection, board_id)
+
+    @application.post(
+        "/api/ai/connectivity", response_model=ConnectivityResponse
+    )
+    def openrouter_connectivity(
+        _: Annotated[str, Depends(require_mvp_user)],
+    ):
+        try:
+            answer = chat_completion(
+                "What is 2 + 2? Reply with only the answer."
+            )
+        except OpenRouterConfigurationError as error:
+            raise HTTPException(
+                status_code=503, detail=str(error)
+            ) from None
+        except OpenRouterTimeoutError as error:
+            raise HTTPException(
+                status_code=504, detail=str(error)
+            ) from None
+        except OpenRouterError as error:
+            raise HTTPException(
+                status_code=502, detail=str(error)
+            ) from None
+        return {"answer": answer}
 
     application.mount(
         "/", StaticFiles(directory=static_dir, html=True), name="frontend"
