@@ -1,6 +1,6 @@
-# SQLite database proposal
+# SQLite database
 
-This is the proposed schema for review before backend persistence is implemented. The machine-readable schema and initial demo data are in [kanban-schema.json](./kanban-schema.json).
+The machine-readable SQLite schema and initial demo data are in [kanban-schema.json](./kanban-schema.json).
 
 ## Relationships and ordering
 
@@ -15,7 +15,7 @@ This is the proposed schema for review before backend persistence is implemented
 
 Initialize the `user` account, its board, five fixed columns, and the eight demo cards from the JSON seed data. This matches the frontend's current [initialData](../frontend/src/lib/kanban.ts).
 
-The hardcoded MVP password is not stored in SQLite. Backend board routes validate the MVP HTTP Basic credentials; the `users` table stores identities and supports future user accounts, not authentication secrets. The frontend will send those credentials in Part 7. HTTP Basic is only appropriate for this localhost-only MVP; it is not suitable for production or untrusted networks.
+The hardcoded MVP password is not stored in SQLite. Backend board routes validate the MVP HTTP Basic credentials; the `users` table stores identities and supports future user accounts, not authentication secrets. The frontend sends those credentials with board API requests. HTTP Basic is only appropriate for this localhost-only MVP; it is not suitable for production or untrusted networks.
 
 ## File and initialization
 
@@ -25,4 +25,4 @@ On startup, enable foreign keys, create tables in a transaction, and seed the MV
 
 ## Status
 
-The schema was approved before Part 6. The backend initializes the database from the JSON schema and seeds the demo board only when no board exists for the MVP user.
+The schema was approved before Part 6. The backend initializes the database from the JSON schema and seeds the demo board only when no board exists for the MVP user. The frontend reads the persisted board and sends mutations through the authenticated API.

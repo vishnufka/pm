@@ -1,46 +1,247 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { KanbanBoard } from "@/components/KanbanBoard";
+import { initialData, type BoardData } from "@/lib/kanban";
 
-const getFirstColumn = () => screen.getAllByTestId(/column-/i)[0];
+const credentials = { username: "user", password: "password" };
+
+const cloneBoard = (board: BoardData) => structuredClone(board);
+
+const response = (board: BoardData, status = 200) =>
+  ({
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => cloneBoard(board),
+  }) as Response;
+
+const errorResponse = (status: number, detail: string) =>
+  ({
+    ok: false,
+    status,
+    json: async () => ({ detail }),
+  }) as Response;
+
+const createApiMock = () => {
+  const serverBoard = cloneBoard(initialData);
+  let nextCardId = 1;
+  const fetchMock = vi.fn(
+    async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const { pathname } = new URL(String(input), "http://localhost");
+      const method = init?.method ?? "GET";
+      const body = init?.body
+        ? (JSON.parse(String(init.body)) as Record<string, string | number>)
+        : {};
+
+      if (method === "GET" && pathname === "/api/board") {
+        return response(serverBoard);
+      }
+
+      const columnMatch = pathname.match(/^\/api\/board\/columns\/([^/]+)$/);
+      if (method === "PATCH" && columnMatch) {
+        const column = serverBoard.columns.find(
+          (item) => item.id === decodeURIComponent(columnMatch[1])
+        );
+        if (column) {
+          column.title = String(body.title);
+          return response(serverBoard);
+        }
+      }
+
+      const createMatch = pathname.match(
+        /^\/api\/board\/columns\/([^/]+)\/cards$/
+      );
+      if (method === "POST" && createMatch) {
+        const column = serverBoard.columns.find(
+          (item) => item.id === decodeURIComponent(createMatch[1])
+        );
+        if (column) {
+          const id = `card-test-${nextCardId++}`;
+          serverBoard.cards[id] = {
+            id,
+            title: String(body.title),
+            details: String(body.details),
+          };
+          column.cardIds.push(id);
+          return response(serverBoard, 201);
+        }
+      }
+
+      const cardMatch = pathname.match(/^\/api\/board\/cards\/([^/]+)$/);
+      if (cardMatch) {
+        const cardId = decodeURIComponent(cardMatch[1]);
+        const card = serverBoard.cards[cardId];
+        if (method === "PATCH" && card) {
+          card.title = String(body.title);
+          card.details = String(body.details);
+          return response(serverBoard);
+        }
+        if (method === "DELETE" && card) {
+          delete serverBoard.cards[cardId];
+          for (const column of serverBoard.columns) {
+            column.cardIds = column.cardIds.filter((id) => id !== cardId);
+          }
+          return response(serverBoard);
+        }
+      }
+
+      const moveMatch = pathname.match(
+        /^\/api\/board\/cards\/([^/]+)\/position$/
+      );
+      if (method === "PUT" && moveMatch) {
+        const cardId = decodeURIComponent(moveMatch[1]);
+        const targetColumn = serverBoard.columns.find(
+          (item) => item.id === body.column_id
+        );
+        if (targetColumn && serverBoard.cards[cardId]) {
+          for (const column of serverBoard.columns) {
+            column.cardIds = column.cardIds.filter((id) => id !== cardId);
+          }
+          targetColumn.cardIds.splice(Number(body.position), 0, cardId);
+          return response(serverBoard);
+        }
+      }
+
+      return errorResponse(404, "Not found.");
+    }
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return { fetchMock, serverBoard };
+};
+
+const renderBoard = () =>
+  render(
+    <KanbanBoard credentials={credentials} onLogout={() => undefined} />
+  );
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 describe("KanbanBoard", () => {
-  it("renders five columns", () => {
-    render(<KanbanBoard onLogout={() => undefined} />);
+  it("loads the board from the authenticated API", async () => {
+    const { fetchMock } = createApiMock();
+    renderBoard();
+
+    expect(screen.getByRole("status")).toHaveTextContent("Loading your board");
+    expect(await screen.findByText("Align roadmap themes")).toBeInTheDocument();
     expect(screen.getAllByTestId(/column-/i)).toHaveLength(5);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/board",
+      expect.objectContaining({
+        headers: { Authorization: `Basic ${btoa("user:password")}` },
+      })
+    );
   });
 
-  it("renames a column", async () => {
-    render(<KanbanBoard onLogout={() => undefined} />);
-    const column = getFirstColumn();
-    const input = within(column).getByLabelText("Column title");
-    await userEvent.clear(input);
-    await userEvent.type(input, "New Name");
-    expect(input).toHaveValue("New Name");
-  });
+  it("renames columns and persists card create, edit, and delete actions", async () => {
+    const { fetchMock } = createApiMock();
+    const user = userEvent.setup();
+    renderBoard();
+    await screen.findByText("Align roadmap themes");
 
-  it("adds and removes a card", async () => {
-    render(<KanbanBoard onLogout={() => undefined} />);
-    const column = getFirstColumn();
-    const addButton = within(column).getByRole("button", {
+    const firstColumn = screen.getByTestId("column-col-backlog");
+    const titleInput = within(firstColumn).getByLabelText("Column title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Planned");
+    await user.tab();
+    await waitFor(() => expect(titleInput).toHaveValue("Planned"));
+
+    const plannedColumn = screen.getByTestId("column-col-backlog");
+    const addCardButton = within(plannedColumn).getByRole("button", {
       name: /add a card/i,
     });
-    await userEvent.click(addButton);
+    await waitFor(() => expect(addCardButton).toBeEnabled());
+    await user.click(
+      addCardButton
+    );
+    await user.type(
+      within(plannedColumn).getByPlaceholderText("Card title"),
+      "API card"
+    );
+    await user.type(
+      within(plannedColumn).getByPlaceholderText("Details"),
+      "Initial notes"
+    );
+    await user.click(
+      within(plannedColumn).getByRole("button", { name: /add card/i })
+    );
 
-    const titleInput = within(column).getByPlaceholderText(/card title/i);
-    await userEvent.type(titleInput, "New card");
-    const detailsInput = within(column).getByPlaceholderText(/details/i);
-    await userEvent.type(detailsInput, "Notes");
+    await screen.findByTestId("card-card-test-1");
+    const card = screen.getByTestId("card-card-test-1");
+    await user.click(within(card).getByRole("button", { name: "Edit API card" }));
+    await user.clear(within(card).getByRole("textbox", { name: "Card title" }));
+    await user.type(
+      within(card).getByRole("textbox", { name: "Card title" }),
+      "Updated API card"
+    );
+    await user.clear(within(card).getByRole("textbox", { name: "Card details" }));
+    await user.type(
+      within(card).getByRole("textbox", { name: "Card details" }),
+      "Updated notes"
+    );
+    await user.click(within(card).getByRole("button", { name: "Save" }));
+    await screen.findByText("Updated API card");
 
-    await userEvent.click(within(column).getByRole("button", { name: /add card/i }));
+    const updatedCard = screen.getByTestId("card-card-test-1");
+    await user.click(
+      within(updatedCard).getByRole("button", {
+        name: "Delete Updated API card",
+      })
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("card-card-test-1")).not.toBeInTheDocument()
+    );
 
-    expect(within(column).getByText("New card")).toBeInTheDocument();
+    const requests = fetchMock.mock.calls.map(([url, init]) => [
+      String(url),
+      init?.method ?? "GET",
+    ]);
+    expect(requests).toEqual(
+      expect.arrayContaining([
+        ["/api/board/columns/col-backlog", "PATCH"],
+        ["/api/board/columns/col-backlog/cards", "POST"],
+        ["/api/board/cards/card-test-1", "PATCH"],
+        ["/api/board/cards/card-test-1", "DELETE"],
+      ])
+    );
+  });
 
-    const deleteButton = within(column).getByRole("button", {
-      name: /delete new card/i,
-    });
-    await userEvent.click(deleteButton);
+  it("shows a load error and retries the board request", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockRejectedValueOnce(new Error("Backend unavailable"))
+      .mockResolvedValueOnce(response(cloneBoard(initialData)));
+    vi.stubGlobal("fetch", fetchMock);
+    renderBoard();
 
-    expect(within(column).queryByText("New card")).not.toBeInTheDocument();
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Backend unavailable"
+    );
+    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByText("Align roadmap themes")).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("keeps the previous board visible when a mutation fails", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(response(cloneBoard(initialData)))
+      .mockResolvedValueOnce(errorResponse(500, "Could not save column."));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    renderBoard();
+    await screen.findByText("Align roadmap themes");
+
+    const titleInput = within(
+      screen.getByTestId("column-col-backlog")
+    ).getByLabelText("Column title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "Unsaved title");
+    fireEvent.blur(titleInput);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not save column."
+    );
+    expect(titleInput).toHaveValue("Backlog");
   });
 });

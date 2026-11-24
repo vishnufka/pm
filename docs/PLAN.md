@@ -169,24 +169,33 @@ Success criteria:
 
 ## Part 7: Frontend and backend integration
 
-- [ ] Replace the frontend's in-memory initial state with board API reads.
-- [ ] Send column rename, card create/edit/delete, and drag-and-drop changes to the backend.
-- [ ] Add loading and error states for API operations.
-- [ ] Ensure the UI refreshes from persisted state after successful updates.
-- [ ] Preserve existing drag-and-drop and card editing behavior.
+- [x] Replace the frontend's in-memory initial state with board API reads.
+- [x] Send column rename, card create/edit/delete, and drag-and-drop changes to the backend.
+- [x] Add loading and error states for API operations.
+- [x] Ensure the UI refreshes from persisted state after successful updates.
+- [x] Preserve drag-and-drop and support card editing while persisting every change.
 
 Tests:
 
-- [ ] Frontend unit tests cover API loading, mutation callbacks, success refresh, and failure states.
-- [ ] Playwright tests verify login followed by persisted board changes across page reloads.
-- [ ] Integration tests exercise frontend requests against the backend.
+- [x] Frontend unit tests cover API loading, mutation callbacks, success refresh, and failure states.
+- [x] Playwright tests verify login followed by persisted board changes across page reloads.
+- [x] Integration tests exercise frontend requests against the backend.
+
+Verification result:
+
+- `npm --prefix frontend run test:all`: 10 unit tests and 7 browser tests passed; the opt-in live-backend test is skipped by default.
+- `PM_E2E_REAL_API=1 npm --prefix frontend run test:e2e -- --grep 'running FastAPI backend'`: passed with Docker initially stopped; the test started Compose, verified column rename and card create/edit/move/delete across reload and container restart, restored the board, and stopped the app it had started.
+- `npm --prefix frontend run lint` and `npm --prefix frontend run build`: passed.
+- `backend/.venv/bin/python -m pytest backend/tests`: 8 passed.
+- `git diff --check`: passed.
+- The live browser test restored the seed board; Docker was stopped and its generated test database was removed.
 
 Success criteria:
 
-- [ ] Board changes survive reload and backend restart.
-- [ ] Every existing Kanban interaction updates the persisted board.
-- [ ] API failures are visible and do not falsely indicate a successful update.
-- [ ] Comprehensive frontend, backend, and integration tests pass.
+- [x] Board changes survive reload and backend restart.
+- [x] Every Kanban interaction updates the persisted board.
+- [x] API failures are visible and do not falsely indicate a successful update.
+- [x] Comprehensive frontend, backend, and integration tests pass.
 
 ## Part 8: OpenRouter connectivity
 

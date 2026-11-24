@@ -2,7 +2,7 @@
 
 ## Overview
 
-This directory contains the Next.js 16 frontend. It is currently a client-side MVP demo with an in-memory sign-in state and Kanban board, configured for static export. It does not yet call the backend API.
+This directory contains the Next.js 16 frontend, configured for static export. Sign-in remains in memory; the board is loaded from and saved to the FastAPI API.
 
 ## Technology
 
@@ -20,12 +20,13 @@ This directory contains the Next.js 16 frontend. It is currently a client-side M
 - `src/components/AuthGate.tsx` requires the MVP username and password before showing the board.
 - `src/app/layout.tsx` defines the root layout, metadata, and local display/body fonts.
 - `src/app/globals.css` defines Tailwind imports and the project CSS color variables.
-- `src/components/KanbanBoard.tsx` owns in-memory board state and drag-end, rename, add, and delete handlers.
-- `src/components/KanbanColumn.tsx` renders a droppable column, column title input, card list, and add-card form.
-- `src/components/KanbanCard.tsx` renders a sortable card and remove action.
+- `src/components/KanbanBoard.tsx` loads the persisted board and sends rename, card CRUD, and move operations to the API.
+- `src/components/KanbanColumn.tsx` renders a droppable column, saves its title on blur, and hosts card controls.
+- `src/components/KanbanCard.tsx` renders a sortable card with edit and remove actions.
 - `src/components/KanbanCardPreview.tsx` renders the drag overlay card.
 - `src/components/NewCardForm.tsx` manages new-card form open state and submission.
-- `src/lib/kanban.ts` defines board/card types, initial demo data, card movement, and ID creation.
+- `src/lib/kanban.ts` defines board/card types, seed/demo data, and local drag-order calculation.
+- `src/lib/boardApi.ts` sends authenticated same-origin requests and parses board responses.
 
 ## State and data model
 
@@ -34,11 +35,12 @@ The board uses a normalized shape:
 - `BoardData` contains `columns` and a `cards` record.
 - `Column` contains an ID, title, and ordered `cardIds`.
 - `Card` contains an ID, title, and details string.
-- `initialData` provides five fixed columns and eight demo cards.
+- `initialData` mirrors the backend's five fixed columns and eight seed cards for tests.
 - Column IDs are fixed demo identifiers; column titles are editable.
-- Board mutations currently happen only in React state.
+- The backend response is the source of truth; React state changes only after successful API responses.
 - Sign-in state also exists only in React state; reloading the page returns to the sign-in form.
 - This client-side MVP sign-in is a UI gate, not a security boundary.
+- Board requests send the entered credentials using HTTP Basic authentication and remain in memory.
 
 Drag movement uses `moveCard()` in `src/lib/kanban.ts`. The helper handles card reordering, cross-column movement, and drops onto an empty column area.
 
@@ -65,19 +67,20 @@ Run commands from this directory:
 - `npm run test:unit` runs Vitest unit/component tests.
 - `npm run test:e2e` runs Playwright browser tests.
 - `npm run test:all` runs unit and browser tests.
+- `PM_E2E_REAL_API=1 npm run test:e2e -- --grep 'running FastAPI backend'` runs the live API browser test, starting and stopping Docker Compose if the app is not already running.
 
 ## Test conventions
 
 - Vitest configuration is in `vitest.config.ts`.
 - Unit/component test files use `src/**/*.test.ts` or `src/**/*.test.tsx`.
 - Playwright configuration starts the frontend dev server on port 3000 and uses installed Google Chrome.
+- Standard browser tests use an in-memory API route; the optional live API test forwards requests to the Docker app on port 8000 and restores its board data afterward.
 - Google Chrome must be installed to run Playwright browser tests; no Playwright browser download is needed.
 - Browser tests live in `tests/` and should use stable role or test-id selectors.
 
 ## Implementation guidelines
 
-- Preserve existing drag-and-drop behavior and fixed five-column board during backend integration.
+- Preserve existing drag-and-drop behavior and fixed five-column board.
 - Keep IDs stable; add names or titles separately from identity.
 - Test state transitions in `src/lib/kanban.ts` and user behavior in component or browser tests.
-- Do not introduce a second state model when replacing the demo unless persistence requires it.
-- Do not add authentication or API behavior to the frontend before the corresponding planned step.
+- Do not show a board mutation as successful until the backend returns the updated board.

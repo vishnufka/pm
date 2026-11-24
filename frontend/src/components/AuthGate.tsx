@@ -2,12 +2,15 @@
 
 import { useState, type FormEvent } from "react";
 import { KanbanBoard } from "@/components/KanbanBoard";
+import type { BoardCredentials } from "@/lib/boardApi";
 
 export const AuthGate = () => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+
+  const credentials: BoardCredentials = { username, password };
 
   const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -27,7 +30,16 @@ export const AuthGate = () => {
   };
 
   if (isAuthenticated) {
-    return <KanbanBoard onLogout={() => setIsAuthenticated(false)} />;
+    return (
+      <KanbanBoard
+        credentials={credentials}
+        onLogout={() => {
+          setIsAuthenticated(false);
+          setUsername("");
+          setPassword("");
+        }}
+      />
+    );
   }
 
   return (
