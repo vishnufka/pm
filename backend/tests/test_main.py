@@ -1,4 +1,5 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from typing import Iterator
 
@@ -34,6 +35,18 @@ def test_hello_api(client: TestClient):
 
     assert response.status_code == 200
     assert response.json() == {"message": "Hello from FastAPI"}
+
+
+def test_concurrent_board_requests_succeed(client: TestClient):
+    with ThreadPoolExecutor(10) as executor:
+        codes = list(
+            executor.map(
+                lambda _: client.get("/api/board", auth=AUTH).status_code,
+                range(20),
+            )
+        )
+
+    assert codes == [200] * 20
 
 
 def test_board_requires_valid_mvp_credentials(client: TestClient):

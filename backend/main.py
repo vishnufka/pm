@@ -108,7 +108,10 @@ class ConnectivityResponse(BaseModel):
 
 
 def get_connection(request: Request):
-    connection = sqlite3.connect(request.app.state.database_path)
+    # FastAPI may run this dependency and the endpoint on different threadpool threads.
+    connection = sqlite3.connect(
+        request.app.state.database_path, check_same_thread=False
+    )
     connection.row_factory = sqlite3.Row
     connection.execute("PRAGMA foreign_keys = ON")
     try:
