@@ -226,3 +226,34 @@ def test_board_changes_persist_after_reinitialization(database_path: Path):
 
     assert response.status_code == 200
     assert response.json()["columns"][0]["title"] == "Planned"
+
+
+def test_create_after_deleting_a_middle_card_appends(client: TestClient):
+    client.put(
+        "/api/board/cards/card-3/position",
+        auth=AUTH,
+        json={"column_id": "col-backlog", "position": 1},
+    )
+    deleted = client.delete("/api/board/cards/card-3", auth=AUTH)
+    assert deleted.json()["columns"][0]["cardIds"] == ["card-1", "card-2"]
+
+    created = client.post(
+        "/api/board/columns/col-backlog/cards",
+        auth=AUTH,
+        json={"title": "New card", "details": ""},
+    )
+    assert created.status_code == 201
+    card_ids = created.json()["columns"][0]["cardIds"]
+    assert card_ids[:2] == ["card-1", "card-2"]
+    assert len(card_ids) == 3
+
+
+def test_rejected_move_leaves_board_unchanged(client: TestClient):
+    before = client.get("/api/board", auth=AUTH).json()
+    rejected = client.put(
+        "/api/board/cards/card-1/position",
+        auth=AUTH,
+        json={"column_id": "col-done", "position": 100},
+    )
+    assert rejected.status_code == 422
+    assert client.get("/api/board", auth=AUTH).json() == before

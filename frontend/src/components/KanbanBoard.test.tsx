@@ -110,7 +110,11 @@ const createApiMock = () => {
 
 const renderBoard = () =>
   render(
-    <KanbanBoard credentials={credentials} onLogout={() => undefined} />
+    <KanbanBoard
+      credentials={credentials}
+      initialBoard={cloneBoard(initialData)}
+      onLogout={() => undefined}
+    />
   );
 
 afterEach(() => {
@@ -118,26 +122,35 @@ afterEach(() => {
 });
 
 describe("KanbanBoard", () => {
-  it("loads the board from the authenticated API", async () => {
+  it("renders the initial board without fetching it again", () => {
     const { fetchMock } = createApiMock();
     renderBoard();
 
-    expect(screen.getByRole("status")).toHaveTextContent("Loading your board");
-    expect(await screen.findByText("Align roadmap themes")).toBeInTheDocument();
+    expect(screen.getByText("Align roadmap themes")).toBeInTheDocument();
     expect(screen.getAllByTestId(/column-/i)).toHaveLength(5);
-    expect(fetchMock).toHaveBeenCalledWith(
-      "/api/board",
-      expect.objectContaining({
-        headers: { Authorization: `Basic ${btoa("user:password")}` },
-      })
-    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows a placeholder for cards without details and saves empty details", async () => {
+    const { fetchMock, serverBoard } = createApiMock();
+    const user = userEvent.setup();
+    renderBoard();
+
+    const column = screen.getByTestId("column-col-backlog");
+    await user.click(within(column).getByRole("button", { name: /add a card/i }));
+    await user.type(within(column).getByPlaceholderText("Card title"), "Bare card");
+    await user.click(within(column).getByRole("button", { name: /add card/i }));
+
+    const card = await screen.findByTestId("card-card-test-1");
+    expect(within(card).getByText("No details yet.")).toBeInTheDocument();
+    expect(serverBoard.cards["card-test-1"].details).toBe("");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
   it("renames columns and persists card create, edit, and delete actions", async () => {
     const { fetchMock } = createApiMock();
     const user = userEvent.setup();
     renderBoard();
-    await screen.findByText("Align roadmap themes");
 
     const firstColumn = screen.getByTestId("column-col-backlog");
     const titleInput = within(firstColumn).getByLabelText("Column title");
@@ -206,31 +219,35 @@ describe("KanbanBoard", () => {
     );
   });
 
-  it("shows a load error and retries the board request", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockRejectedValueOnce(new Error("Backend unavailable"))
-      .mockResolvedValueOnce(response(cloneBoard(initialData)));
-    vi.stubGlobal("fetch", fetchMock);
+  it("keeps an unsaved card draft when its column is renamed", async () => {
+    createApiMock();
+    const user = userEvent.setup();
     renderBoard();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Backend unavailable"
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Try again" }));
-    expect(await screen.findByText("Align roadmap themes")).toBeInTheDocument();
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const column = screen.getByTestId("column-col-backlog");
+    await user.click(within(column).getByRole("button", { name: /add a card/i }));
+    await user.type(within(column).getByPlaceholderText("Card title"), "Draft card");
+
+    const titleInput = within(column).getByLabelText("Column title");
+    await user.clear(titleInput);
+    await user.type(titleInput, "  Planned  ");
+    await user.tab();
+
+    await waitFor(() => expect(titleInput).toHaveValue("Planned"));
+    expect(
+      within(screen.getByTestId("column-col-backlog")).getByPlaceholderText(
+        "Card title"
+      )
+    ).toHaveValue("Draft card");
   });
 
   it("keeps the previous board visible when a mutation fails", async () => {
-    const fetchMock = vi
-      .fn()
-      .mockResolvedValueOnce(response(cloneBoard(initialData)))
-      .mockResolvedValueOnce(errorResponse(500, "Could not save column."));
-    vi.stubGlobal("fetch", fetchMock);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValueOnce(errorResponse(500, "Could not save column."))
+    );
     const user = userEvent.setup();
     renderBoard();
-    await screen.findByText("Align roadmap themes");
 
     const titleInput = within(
       screen.getByTestId("column-col-backlog")

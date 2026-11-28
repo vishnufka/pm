@@ -231,6 +231,28 @@ Success criteria:
 - Live OpenRouter success is not verified because the configured account has insufficient credits. No credits will be purchased for this project.
 - Parts 9 and 10 are intentionally not implemented. The project ends after Part 8.
 
+## Code review fixes (2026-11-27)
+
+The findings are in [code-review.md](./code-review.md). Fixed: H1, H2, M1-M8, L1, L4, and the backend test gaps.
+
+- Removed the committed root `node_modules`, root `package.json`/`package-lock.json`, and `frontend/test-results`.
+- Sign-in validates credentials by fetching the board; `KanbanBoard` receives it as `initialBoard`.
+- Cards store empty details; the "No details yet." placeholder is display-only.
+- Non-JSON error responses fall back to "Board request failed (status)."
+- Pinned Python dependencies; test tools moved to `backend/requirements-dev.txt`; the image uses Python 3.15 to match the venv.
+- `.env` is optional in `compose.yaml`; `.dockerignore` excludes `node_modules`, `data`, `.env`, `frontend/out`, and `backend/tests`.
+- Upgraded `next` and `eslint-config-next` to 16.4.6; `npm audit --omit=dev` reports 0 vulnerabilities. Seven dev-only advisories remain through vitest 3.
+- Added keyboard dragging, and fixed drops into empty columns: collision detection prefers the droppable under the pointer.
+- Renaming a column no longer remounts it, so an open card draft survives.
+
+Verification result:
+
+- `python -m pytest backend/tests`: 22 passed.
+- `npm run typecheck`, `npm run lint`, `npm run build`: passed.
+- `npm run test:unit`: 12 passed.
+- `npm run test:e2e`: 9 passed over five consecutive runs; the live-backend test passed against Docker.
+- Docker started without `.env` (AI route returned 503) and, with `.env`, received the API key.
+
 ## Part 9: Structured board-aware AI backend
 
 - [ ] Define a structured response containing the assistant's message and an optional complete or patch-style Kanban update.

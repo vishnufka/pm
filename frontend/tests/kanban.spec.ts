@@ -121,12 +121,13 @@ test("requires sign-in before displaying the kanban board", async ({ page }) => 
 });
 
 test("rejects incorrect credentials", async ({ page }) => {
+  await installBoardApi(page);
   await page.goto("/");
   await page.getByLabel("Username").fill("wrong");
   await page.getByLabel("Password").fill("credentials");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(
-    page.getByText("Username or password is incorrect.", { exact: true })
+    page.getByText("Invalid username or password.", { exact: true })
   ).toBeVisible();
   await expect(
     page.getByRole("heading", { name: "Kanban Studio" })
@@ -190,6 +191,73 @@ test("moves a card between columns", async ({ page }) => {
   await expect(
     page.getByTestId("column-col-review").getByTestId("card-card-1")
   ).toBeVisible();
+});
+
+test("moves a card into an empty column", async ({ page }) => {
+  await signIn(page);
+  await page
+    .getByTestId("card-card-6")
+    .getByRole("button", { name: "Delete QA micro-interactions" })
+    .click();
+  const emptyColumn = page.getByTestId("column-col-review");
+  await expect(emptyColumn.getByText("Drop a card here")).toBeVisible();
+
+  const cardBox = await page.getByTestId("card-card-1").boundingBox();
+  const dropBox = await emptyColumn.getByText("Drop a card here").boundingBox();
+  if (!cardBox || !dropBox) {
+    throw new Error("Unable to resolve drag coordinates.");
+  }
+  await page.mouse.move(
+    cardBox.x + cardBox.width / 2,
+    cardBox.y + cardBox.height / 2
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    dropBox.x + dropBox.width / 2,
+    dropBox.y + dropBox.height / 2,
+    { steps: 12 }
+  );
+  await page.mouse.up();
+
+  await expect(emptyColumn.getByTestId("card-card-1")).toBeVisible();
+  await page.reload();
+  await signIn(page, false);
+  await expect(
+    page.getByTestId("column-col-review").getByTestId("card-card-1")
+  ).toBeVisible();
+});
+
+test("moves a card with the keyboard", async ({ page }) => {
+  await signIn(page);
+  const column = page.getByTestId("column-col-backlog");
+  const cards = column.locator('[data-testid^="card-"]');
+  await expect(cards.first()).toHaveAttribute("data-testid", "card-card-1");
+
+  // dnd-kit ignores arrow keys until its keydown listener (attached in a
+  // setTimeout) and its measurements are ready, and an ignored key is not
+  // replayed. Retry ArrowDown only while the card is still over itself, then
+  // wait for the move before dropping, since the drop uses the current target.
+  const announcement = page.locator('[id^="DndLiveRegion"]');
+  await page.getByTestId("card-card-1").focus();
+  await page.keyboard.press("Space");
+  await expect(announcement).toHaveText(/moved over droppable area card-1\./);
+  await expect(async () => {
+    if (/area card-1\.$/.test((await announcement.textContent()) ?? "")) {
+      await page.keyboard.press("ArrowDown");
+    }
+    await expect(announcement).toHaveText(/moved over droppable area card-2\./, {
+      timeout: 2000,
+    });
+  }).toPass();
+  await page.keyboard.press("Space");
+
+  await expect(cards.first()).toHaveAttribute("data-testid", "card-card-2");
+  await expect(cards.nth(1)).toHaveAttribute("data-testid", "card-card-1");
+  await page.reload();
+  await signIn(page, false);
+  await expect(
+    page.getByTestId("column-col-backlog").locator('[data-testid^="card-"]').nth(1)
+  ).toHaveAttribute("data-testid", "card-card-1");
 });
 
 test("edits a card and keeps the change after reload", async ({ page }) => {

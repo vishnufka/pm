@@ -2,17 +2,16 @@
 
 import { useState, type FormEvent } from "react";
 import { KanbanBoard } from "@/components/KanbanBoard";
-import type { BoardCredentials } from "@/lib/boardApi";
+import { boardApi } from "@/lib/boardApi";
+import type { BoardData } from "@/lib/kanban";
 
 export const AuthGate = () => {
-  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [board, setBoard] = useState<BoardData | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
 
-  const credentials: BoardCredentials = { username, password };
-
-  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+  const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
     if (!username.trim() || !password) {
@@ -20,21 +19,21 @@ export const AuthGate = () => {
       return;
     }
 
-    if (username === "user" && password === "password") {
+    try {
+      setBoard(await boardApi.getBoard({ username, password }));
       setError("");
-      setIsAuthenticated(true);
-      return;
+    } catch (error) {
+      setError(error instanceof Error ? error.message : "Sign-in failed.");
     }
-
-    setError("Username or password is incorrect.");
   };
 
-  if (isAuthenticated) {
+  if (board) {
     return (
       <KanbanBoard
-        credentials={credentials}
+        credentials={{ username, password }}
+        initialBoard={board}
         onLogout={() => {
-          setIsAuthenticated(false);
+          setBoard(null);
           setUsername("");
           setPassword("");
         }}

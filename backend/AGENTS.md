@@ -11,7 +11,7 @@ The backend is a FastAPI application that serves the static site at `/` and JSON
 - `openrouter.py` loads the backend API key from the repository root `.env` and calls OpenRouter.
 - `static/` contains files served at the site root.
 - `tests/` contains backend pytest tests.
-- `requirements.txt` contains pip dependencies.
+- `requirements.txt` contains pinned runtime pip dependencies; `requirements-dev.txt` adds test tools.
 
 ## Conventions
 
@@ -29,7 +29,7 @@ The backend is a FastAPI application that serves the static site at `/` and JSON
 Run from the repository root:
 
 ```bash
-python3 -m pip install -r backend/requirements.txt
+python3 -m pip install -r backend/requirements-dev.txt
 python3 -m pytest backend/tests
 python3 -m uvicorn backend.main:app --reload
 ```

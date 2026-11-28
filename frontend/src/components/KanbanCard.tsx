@@ -102,7 +102,7 @@ export const KanbanCard = ({
               {card.title}
             </h4>
             <p className="mt-2 text-sm leading-6 text-[var(--gray-text)]">
-              {card.details}
+              {card.details || "No details yet."}
             </p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">

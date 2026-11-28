@@ -19,7 +19,7 @@ const requestBoard = async (
     },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const data = await response.json();
+  const data = await response.json().catch(() => ({}));
 
   if (!response.ok) {
     const detail =

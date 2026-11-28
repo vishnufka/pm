@@ -46,9 +46,7 @@ export const KanbanColumn = ({
       return;
     }
 
-    if (!(await onRename(column.id, title))) {
-      setTitleDraft(column.title);
-    }
+    setTitleDraft((await onRename(column.id, title)) ? title : column.title);
   };
 
   return (

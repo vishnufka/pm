@@ -1,16 +1,20 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   DndContext,
   DragOverlay,
+  KeyboardSensor,
   PointerSensor,
   useSensor,
   useSensors,
   closestCorners,
+  pointerWithin,
+  type CollisionDetection,
   type DragEndEvent,
   type DragStartEvent,
 } from "@dnd-kit/core";
+import { sortableKeyboardCoordinates } from "@dnd-kit/sortable";
 import { KanbanColumn } from "@/components/KanbanColumn";
 import { KanbanCardPreview } from "@/components/KanbanCardPreview";
 import { moveCard as moveCardLocally, type BoardData } from "@/lib/kanban";
@@ -18,7 +22,15 @@ import { boardApi, type BoardCredentials } from "@/lib/boardApi";
 
 type KanbanBoardProps = {
   credentials: BoardCredentials;
+  initialBoard: BoardData;
   onLogout: () => void;
+};
+
+// closestCorners alone lets a small card in a neighbouring column beat a tall
+// empty column, so prefer whatever is under the pointer.
+const collisionDetection: CollisionDetection = (args) => {
+  const collisions = pointerWithin(args);
+  return collisions.length > 0 ? collisions : closestCorners(args);
 };
 
 const errorMessage = (error: unknown) =>
@@ -26,31 +38,14 @@ const errorMessage = (error: unknown) =>
 
 export const KanbanBoard = ({
   credentials,
+  initialBoard,
   onLogout,
 }: KanbanBoardProps) => {
-  const [board, setBoard] = useState<BoardData | null>(null);
+  const [board, setBoard] = useState(initialBoard);
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [apiError, setApiError] = useState<string | null>(null);
   const mutationInProgress = useRef(false);
-
-  const loadBoard = useCallback(async () => {
-    setIsLoading(true);
-    setLoadError(null);
-    try {
-      setBoard(await boardApi.getBoard(credentials));
-    } catch (error) {
-      setLoadError(errorMessage(error));
-    } finally {
-      setIsLoading(false);
-    }
-  }, [credentials]);
-
-  useEffect(() => {
-    void loadBoard();
-  }, [loadBoard]);
 
   const saveBoard = async (
     request: () => Promise<BoardData>
@@ -77,46 +72,11 @@ export const KanbanBoard = ({
   const sensors = useSensors(
     useSensor(PointerSensor, {
       activationConstraint: { distance: 6 },
+    }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
     })
   );
-  const cardsById = useMemo(() => board?.cards ?? {}, [board?.cards]);
-
-  if (!board) {
-    return (
-      <main className="flex min-h-screen items-center justify-center px-6 py-12">
-        <section className="w-full max-w-md rounded-[32px] border border-[var(--stroke)] bg-white/90 p-8 shadow-[var(--shadow)]">
-          <h1 className="font-display text-2xl font-semibold text-[var(--navy-dark)]">
-            Kanban Studio
-          </h1>
-          {isLoading ? (
-            <p className="mt-4 text-sm text-[var(--gray-text)]" role="status">
-              Loading your board...
-            </p>
-          ) : (
-            <>
-              <p className="mt-4 text-sm text-red-700" role="alert">
-                {loadError}
-              </p>
-              <button
-                type="button"
-                onClick={() => void loadBoard()}
-                className="mt-5 rounded-full bg-[var(--secondary-purple)] px-5 py-3 text-sm font-semibold uppercase tracking-wide text-white transition hover:brightness-110"
-              >
-                Try again
-              </button>
-            </>
-          )}
-          <button
-            type="button"
-            onClick={onLogout}
-            className="ml-3 rounded-full border border-[var(--stroke)] px-5 py-3 text-sm font-semibold uppercase tracking-wide text-[var(--navy-dark)]"
-          >
-            Log out
-          </button>
-        </section>
-      </main>
-    );
-  }
 
   const handleDragStart = (event: DragStartEvent) => {
     setActiveCardId(String(event.active.id));
@@ -167,14 +127,7 @@ export const KanbanBoard = ({
     title: string,
     details: string
   ) =>
-    saveBoard(() =>
-      boardApi.createCard(
-        credentials,
-        columnId,
-        title,
-        details || "No details yet."
-      )
-    );
+    saveBoard(() => boardApi.createCard(credentials, columnId, title, details));
 
   const handleUpdateCard = (
     cardId: string,
@@ -186,7 +139,7 @@ export const KanbanBoard = ({
   const handleDeleteCard = (cardId: string) =>
     saveBoard(() => boardApi.deleteCard(credentials, cardId));
 
-  const activeCard = activeCardId ? cardsById[activeCardId] : null;
+  const activeCard = activeCardId ? board.cards[activeCardId] : null;
 
   return (
     <div className="relative overflow-hidden">
@@ -251,14 +204,14 @@ export const KanbanBoard = ({
 
         <DndContext
           sensors={sensors}
-          collisionDetection={closestCorners}
+          collisionDetection={collisionDetection}
           onDragStart={handleDragStart}
           onDragEnd={handleDragEnd}
         >
           <section className="grid gap-6 lg:grid-cols-5">
             {board.columns.map((column) => (
               <KanbanColumn
-                key={`${column.id}-${column.title}`}
+                key={column.id}
                 column={column}
                 cards={column.cardIds.map((cardId) => board.cards[cardId])}
                 onRename={handleRenameColumn}

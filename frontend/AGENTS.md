@@ -17,7 +17,7 @@ This directory contains the Next.js 16 frontend, configured for static export. S
 ## Existing structure
 
 - `src/app/page.tsx` renders `AuthGate`.
-- `src/components/AuthGate.tsx` requires the MVP username and password before showing the board.
+- `src/components/AuthGate.tsx` signs in by fetching the board with the entered credentials (the backend validates them) and passes it to `KanbanBoard` as `initialBoard`.
 - `src/app/layout.tsx` defines the root layout, metadata, and local display/body fonts.
 - `src/app/globals.css` defines Tailwind imports and the project CSS color variables.
 - `src/components/KanbanBoard.tsx` loads the persisted board and sends rename, card CRUD, and move operations to the API.
@@ -84,3 +84,13 @@ Run commands from this directory:
 - Keep IDs stable; add names or titles separately from identity.
 - Test state transitions in `src/lib/kanban.ts` and user behavior in component or browser tests.
 - Do not show a board mutation as successful until the backend returns the updated board.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+## This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->
